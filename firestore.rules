@@ -1,0 +1,68 @@
+rules_version = '2';
+
+// AMIE Firestore rules.
+//
+// AMIE uses its own Firestore-based accounts and does not use Firebase
+// Authentication (as specified), so these rules cannot identify the signed-in
+// user. Role checks (Analyst vs Reviewer / Approver, no self-approval) are
+// enforced by the application. These rules enforce data integrity:
+//   - nothing can be deleted;
+//   - audit logs, review history and calculation results are append-only;
+//   - calculation method versions are immutable apart from a single
+//     approve / reject decision.
+//
+// Deploying replaces ALL Firestore rules of the project. If this Firebase
+// project is shared with other applications, merge these blocks into the
+// existing rules instead of overwriting them.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if request.resource.data.app == 'amie'
+        && request.resource.data.role in ['analyst', 'reviewer']
+        && request.resource.data.keys().hasAll(['passwordHash', 'passwordSalt', 'passwordIterations'])
+        && !('password' in request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /assessments/{assessmentId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    match /importedRecords/{recordId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    match /calculationMethods/{methodVersionId} {
+      allow read, create: if true;
+      allow update: if resource.data.status == 'pending_approval'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'approvedAt', 'approvedBy', 'approvedByName',
+          'rejectedAt', 'rejectedBy', 'rejectedByName', 'rejectionReason'
+        ]);
+      allow delete: if false;
+    }
+
+    match /calculationResults/{resultId} {
+      allow read, create: if true;
+      allow update, delete: if false;
+    }
+
+    match /reviewHistory/{entryId} {
+      allow read: if true;
+      allow create: if request.resource.data.serverTime == request.time;
+      allow update, delete: if false;
+    }
+
+    match /auditLogs/{entryId} {
+      allow read: if true;
+      allow create: if request.resource.data.serverTime == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

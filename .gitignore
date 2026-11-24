@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Environment-specific files (Firebase configuration lives here)
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+npm-debug.log*
+
+# Local tooling
+.claude/
