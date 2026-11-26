@@ -3,10 +3,11 @@ import { isIsoDate } from '../engine/dates';
 import { parseNumber } from '../engine/importValidation';
 import type { AssessmentParams, CorrectionApproval, IssueType } from '../engine/types';
 import { ISSUE_TYPE_LABELS } from '../engine/types';
+import { fmt } from '../engine/util';
 import { AppError, nowIso, randomCode } from '../lib/util';
 import { diff, logAudit } from './audit';
 import { assertCanEdit, assertRole } from './permissions';
-import { COLLECTIONS, type AssessmentDoc, type SessionUser } from './types';
+import { COLLECTIONS, type AssessmentDoc, type EnteredValues, type SessionUser } from './types';
 
 export interface AssessmentForm {
   title: string;
@@ -58,7 +59,21 @@ export const emptyAssessmentForm = (): AssessmentForm => ({
 
 const numText = (n: number | null): string => (n === null ? '' : String(n));
 
+const ENTERED_FIELDS: [keyof EnteredValues, string][] = [
+  ['originalPotency', 'standard.originalPotency'],
+  ['correctedPotency', 'correction.correctedPotency'],
+  ['expandedUncertainty', 'correction.expandedUncertainty'],
+  ['coverageFactor', 'correction.coverageFactor'],
+];
+
+/** The value as entered when it still matches the stored number, otherwise the number itself. */
+export function displayValue(entered: string | undefined, value: number | null): string {
+  if (entered !== undefined && entered.trim() && value !== null && parseNumber(entered) === value) return entered.trim();
+  return value === null ? '' : fmt(value);
+}
+
 export function formFromAssessment(a: AssessmentDoc): AssessmentForm {
+  const entered = a.enteredValues;
   return {
     title: a.title,
     issueType: a.issueType,
@@ -66,19 +81,19 @@ export function formFromAssessment(a: AssessmentDoc): AssessmentForm {
     discoveredDate: a.discoveredDate,
     standardName: a.standard.name,
     lotId: a.standard.lotId,
-    originalPotency: numText(a.standard.originalPotency),
+    originalPotency: entered?.originalPotency ?? numText(a.standard.originalPotency),
     potencyUnit: a.standard.potencyUnit,
     validFrom: a.standard.validFrom,
     validTo: a.standard.validTo,
     affectedFrom: a.affectedFrom,
     affectedTo: a.affectedTo,
-    correctedPotency: numText(a.correction.correctedPotency),
+    correctedPotency: entered?.correctedPotency ?? numText(a.correction.correctedPotency),
     approvalStatus: a.correction.approvalStatus,
     approvalReference: a.correction.approvalReference,
     approvedBy: a.correction.approvedBy,
     approvalDate: a.correction.approvalDate,
-    expandedUncertainty: numText(a.correction.expandedUncertainty),
-    coverageFactor: numText(a.correction.coverageFactor),
+    expandedUncertainty: entered?.expandedUncertainty ?? numText(a.correction.expandedUncertainty),
+    coverageFactor: entered?.coverageFactor ?? numText(a.correction.coverageFactor),
     uncertaintySource: a.correction.uncertaintySource,
   };
 }
@@ -139,8 +154,18 @@ export function validateAssessmentForm(f: AssessmentForm): FormErrors<Assessment
 
 const n = (s: string): number | null => (s.trim() ? parseNumber(s) : null);
 
-function detailFields(f: AssessmentForm): Pick<AssessmentDoc, 'title' | 'issueType' | 'issueDescription' | 'discoveredDate' | 'standard' | 'affectedFrom' | 'affectedTo' | 'correction'> {
+function detailFields(
+  f: AssessmentForm,
+): Pick<AssessmentDoc, 'title' | 'issueType' | 'issueDescription' | 'discoveredDate' | 'standard' | 'affectedFrom' | 'affectedTo' | 'correction'> & {
+  enteredValues: EnteredValues;
+} {
   return {
+    enteredValues: {
+      originalPotency: f.originalPotency.trim(),
+      correctedPotency: f.correctedPotency.trim(),
+      expandedUncertainty: f.expandedUncertainty.trim(),
+      coverageFactor: f.coverageFactor.trim(),
+    },
     title: f.title.trim(),
     issueType: f.issueType as IssueType,
     issueDescription: f.issueDescription.trim(),
@@ -221,7 +246,7 @@ export async function updateAssessmentDetails(user: SessionUser, a: AssessmentDo
   const errors = validateAssessmentForm(form);
   if (Object.keys(errors).length) throw new AppError(Object.values(errors)[0] as string);
   const fields = detailFields(form);
-  const flatten = (x: ReturnType<typeof detailFields>): Record<string, unknown> => ({
+  const flatten = (x: Pick<AssessmentDoc, 'title' | 'issueType' | 'issueDescription' | 'discoveredDate' | 'affectedFrom' | 'affectedTo' | 'standard' | 'correction'>) => ({
     title: x.title,
     issueType: x.issueType,
     issueDescription: x.issueDescription,
@@ -231,7 +256,16 @@ export async function updateAssessmentDetails(user: SessionUser, a: AssessmentDo
     ...Object.fromEntries(Object.entries(x.standard).map(([k, v]) => [`standard.${k}`, v])),
     ...Object.fromEntries(Object.entries(x.correction).map(([k, v]) => [`correction.${k}`, v])),
   });
-  const changes = diff(flatten(a), flatten(fields));
+  const valueChanges = diff(flatten(a), flatten(fields));
+  // A change of how a number is written (e.g. 100 -> 100.0) is recorded only when the value itself is unchanged.
+  const before = formFromAssessment(a);
+  const formatChanges = Object.fromEntries(
+    ENTERED_FIELDS.filter(([key, path]) => !(path in valueChanges) && before[key] !== fields.enteredValues[key]).map(([key]) => [
+      `entered.${key}`,
+      { before: before[key], after: fields.enteredValues[key] },
+    ]),
+  );
+  const changes = { ...valueChanges, ...formatChanges };
   if (!Object.keys(changes).length) return a;
   const updated: AssessmentDoc = { ...a, ...fields, updatedAt: nowIso(), updatedBy: user.id, updatedByName: user.name };
   await getRepo().update(COLLECTIONS.assessments, a.id, {

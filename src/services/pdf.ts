@@ -6,6 +6,7 @@ import { CLASSIFICATION_LABELS, specText } from '../engine/spec';
 import { CORRECTION_APPROVAL_LABELS, ISSUE_TYPE_LABELS, MODE_LABELS, VARIABLE_KIND_LABELS } from '../engine/types';
 import { fmt } from '../engine/util';
 import { formatDate, formatDateTime } from '../lib/util';
+import { displayValue } from './assessments';
 import type { ReportModel } from './reports';
 import { REVIEW_ACTION_LABELS, ROLE_LABELS, STATUS_LABELS } from './types';
 
@@ -152,17 +153,18 @@ export function renderEvidencePdf(
   // ---------------------------------------------------------------- 1. details
   h2('1. Assessment details');
   const c = snap.correction;
+  const ev = a.enteredValues;
   kv([
     ['Issue type', ISSUE_TYPE_LABELS[a.issueType]],
     ['Issue description', a.issueDescription],
     ['Date identified', formatDate(a.discoveredDate)],
     ['Reference standard', `${snap.standard.name}, lot ${snap.standard.lotId}`],
-    ['Originally assigned potency', `${fmt(snap.standard.originalPotency)} ${potencyUnit}`],
+    ['Originally assigned potency', `${displayValue(ev?.originalPotency, snap.standard.originalPotency)} ${potencyUnit}`],
     ['Validity period', `${snap.standard.validFrom} to ${snap.standard.validTo}`],
     ['Affected period', snap.affectedFrom || snap.affectedTo ? `${snap.affectedFrom || snap.standard.validFrom} to ${snap.affectedTo || snap.standard.validTo}` : 'Same as validity period'],
-    ['Corrected potency', c.correctedPotency === null ? 'Not recorded' : `${fmt(c.correctedPotency)} ${potencyUnit}`],
+    ['Corrected potency', c.correctedPotency === null ? 'Not recorded' : `${displayValue(ev?.correctedPotency, c.correctedPotency)} ${potencyUnit}`],
     ['Correction approval', `${CORRECTION_APPROVAL_LABELS[c.approvalStatus]}${c.approvalReference ? `, ref. ${c.approvalReference}` : ''}${c.approvedBy ? `, by ${c.approvedBy}` : ''}${c.approvalDate ? `, ${c.approvalDate}` : ''}`],
-    ['Potency uncertainty', c.expandedUncertainty === null ? 'Not recorded' : `U = ${fmt(c.expandedUncertainty)} ${potencyUnit}, k = ${fmt(c.coverageFactor)}${c.uncertaintySource ? ` (${c.uncertaintySource})` : ''}`],
+    ['Potency uncertainty', c.expandedUncertainty === null ? 'Not recorded' : `U = ${displayValue(ev?.expandedUncertainty, c.expandedUncertainty)} ${potencyUnit}, k = ${displayValue(ev?.coverageFactor, c.coverageFactor)}${c.uncertaintySource ? ` (${c.uncertaintySource})` : ''}`],
     ['Prepared by', `${a.createdByName}, ${formatDateTime(a.createdAt)}`],
   ]);
 
@@ -190,6 +192,11 @@ export function renderEvidencePdf(
     p(`${model.quarantine.length} record(s) are quarantined and excluded from the assessment.`);
     table(['Type', 'Record', 'Source', 'Reason'], model.quarantine.map((q) => [q.recordType, q.key, q.source, q.reason]), { 3: { cellWidth: 95 } });
   } else p('No records are quarantined.');
+  const notes = model.uploads.filter((u) => (u.warnings ?? []).length);
+  if (notes.length) {
+    h3('Column notes');
+    bullets(notes.flatMap((u) => (u.warnings ?? []).map((w) => `${u.fileName}: ${w}`)));
+  }
 
   // ---------------------------------------------------------------- 4. gate
   h2('4. Data Sufficiency Gate decision');
@@ -266,7 +273,7 @@ export function renderEvidencePdf(
 
     // -------------------------------------------------------------- 8. uncertainty
     h2('8. Uncertainty analysis');
-    p(`Uncertainty is propagated through the approved equation using first-order (GUM) propagation with exact sensitivity coefficients. The corrected potency uncertainty is U = ${fmt(c.expandedUncertainty)} ${potencyUnit} (k = ${fmt(c.coverageFactor)}). Shared components (reference-standard potency and approved method constants) are treated as fully correlated between results; per-record inputs are treated as independent between records.`);
+    p(`Uncertainty is propagated through the approved equation using first-order (GUM) propagation with exact sensitivity coefficients. The corrected potency uncertainty is U = ${displayValue(ev?.expandedUncertainty, c.expandedUncertainty)} ${potencyUnit} (k = ${displayValue(ev?.coverageFactor, c.coverageFactor)}). Shared components (reference-standard potency and approved method constants) are treated as fully correlated between results; per-record inputs are treated as independent between records.`);
     if (run.correlation) p(run.correlation.statement);
     table(
       ['Test', 'Corrected', 'u(c)', 'k', 'U', 'Corrected interval', 'Shared share of variance', 'Largest component'],

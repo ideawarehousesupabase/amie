@@ -141,7 +141,7 @@ export default function PriorityTab({ ws, runNow, running }: TabProps) {
         title="Reason-coded review queue"
         subtitle="Ordered by evidence status, then by the distance of the corrected value to the nearest limit in units of its expanded uncertainty"
         actions={
-          <select className="select" style={{ width: 230 }} value={tier} onChange={(e) => setTier(Number(e.target.value) as PriorityInfo['tier'] | 0)}>
+          <select className="select" aria-label="Filter by priority" style={{ width: 230 }} value={tier} onChange={(e) => setTier(Number(e.target.value) as PriorityInfo['tier'] | 0)}>
             <option value={0}>All priorities</option>
             {([1, 2, 3, 4] as const).map((t) => (
               <option key={t} value={t}>

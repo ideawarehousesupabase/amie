@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalStringify } from '../src/engine/canonical';
-import { parseIsoDate } from '../src/engine/dates';
-import { ExpressionError, evaluate, evaluateWithGradient, parseExpression } from '../src/engine/expression';
-import { validateFile, validateLimsRow } from '../src/engine/importValidation';
-import { resolveMethodVersion, validateMethodDefinition } from '../src/engine/methods';
-import { applyRounding } from '../src/engine/rounding';
-import { runEngine } from '../src/engine/run';
-import type { AssessmentParams, CdsRecord, EngineInput, LimsRecord, MethodVersion } from '../src/engine/types';
-import { convertUnit } from '../src/engine/units';
+import { canonicalStringify } from '../../src/engine/canonical';
+import { parseIsoDate } from '../../src/engine/dates';
+import { ExpressionError, evaluate, evaluateWithGradient, parseExpression } from '../../src/engine/expression';
+import { validateFile, validateLimsRow } from '../../src/engine/importValidation';
+import { resolveMethodVersion, validateMethodDefinition } from '../../src/engine/methods';
+import { applyRounding } from '../../src/engine/rounding';
+import { runEngine } from '../../src/engine/run';
+import type { AssessmentParams, CdsRecord, EngineInput, LimsRecord, MethodVersion } from '../../src/engine/types';
+import { convertUnit } from '../../src/engine/units';
 
 // ---------------------------------------------------------------- fixtures (test-only inputs)
 

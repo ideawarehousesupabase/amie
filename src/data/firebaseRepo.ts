@@ -43,6 +43,10 @@ function friendly(error: unknown, action: string): PersistenceError {
   if (code.includes('invalid-api-key') || /API key not valid/i.test(msg)) {
     return new PersistenceError('The Firebase API key in .env is not valid.');
   }
+  const status = (error as { status_?: number; status?: number })?.status_ ?? (error as { status?: number })?.status;
+  if (code.startsWith('storage/') && status === 404 && code !== 'storage/object-not-found') {
+    return new PersistenceError('Firebase Storage is not enabled for this project (bucket not found). Enable Storage in the Firebase console.');
+  }
   if (code.includes('storage/') && /bucket/i.test(msg)) {
     return new PersistenceError(`Firebase Storage is not available for this project (${msg}).`);
   }
@@ -129,14 +133,16 @@ export class FirebaseRepo implements Repo {
     });
   }
 
-  setMany(col: string, items: { id: string; data: object }[]): Promise<void> {
-    return guarded(`save to ${col}`, async () => {
-      for (let i = 0; i < items.length; i += BATCH_SIZE) {
+  /** Batched writes; the response timeout applies to each batch, so large imports are not cut off. */
+  async setMany(col: string, items: { id: string; data: object }[]): Promise<void> {
+    for (let i = 0; i < items.length; i += BATCH_SIZE) {
+      const chunk = items.slice(i, i + BATCH_SIZE);
+      await guarded(`save to ${col}`, () => {
         const batch = writeBatch(this.db);
-        for (const item of items.slice(i, i + BATCH_SIZE)) batch.set(doc(this.db, col, item.id), plain(item.data));
-        await batch.commit();
-      }
-    });
+        for (const item of chunk) batch.set(doc(this.db, col, item.id), plain(item.data));
+        return batch.commit();
+      });
+    }
   }
 
   appendToArray(col: string, id: string, field: string, item: object, extra?: object): Promise<void> {

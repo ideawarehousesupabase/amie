@@ -60,6 +60,8 @@ export interface UploadRef {
   rows: number;
   accepted: number;
   quarantined: number;
+  /** Column notes from validation (ignored columns, columns without units). */
+  warnings: string[];
   uploadedAt: string;
   uploadedBy: string;
   uploadedByName: string;
@@ -90,6 +92,14 @@ export interface LastRunRef {
   counts: RunCounts;
 }
 
+/** Numeric values exactly as entered (precision such as "100.0" is preserved for display). */
+export interface EnteredValues {
+  originalPotency: string;
+  correctedPotency: string;
+  expandedUncertainty: string;
+  coverageFactor: string;
+}
+
 export interface AssessmentDoc {
   id: string;
   title: string;
@@ -100,6 +110,7 @@ export interface AssessmentDoc {
   affectedFrom: string;
   affectedTo: string;
   correction: CorrectionInfo;
+  enteredValues?: EnteredValues;
   status: AssessmentStatus;
   mode: Mode | null;
   createdBy: string;

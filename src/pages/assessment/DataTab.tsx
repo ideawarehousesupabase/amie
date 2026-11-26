@@ -161,6 +161,7 @@ export default function DataTab({ ws }: TabProps) {
           <div className="row">
             <input
               ref={t === 'cds' ? cdsInput : limsInput}
+              aria-label={`${t.toUpperCase()} CSV file`}
               type="file"
               accept=".csv,text/csv"
               style={{ display: 'none' }}
@@ -277,7 +278,13 @@ export default function DataTab({ ws }: TabProps) {
                 LIMS ({ws.records.filter((r) => r.recordType === 'lims').length})
               </button>
             </div>
-            <select className="select" style={{ width: 150 }} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <select
+              className="select"
+              aria-label="Filter records by status"
+              style={{ width: 150 }}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as typeof filter)}
+            >
               <option value="all">All statuses</option>
               <option value="accepted">Accepted</option>
               <option value="quarantined">Quarantined</option>
@@ -353,7 +360,7 @@ export default function DataTab({ ws }: TabProps) {
                           <td>{f.batch_status || '-'}</td>
                         </>
                       )}
-                      <td className="small mono wrap-anywhere" style={{ maxWidth: 240 }}>
+                      <td className="small mono wrap-anywhere" style={{ minWidth: 190, maxWidth: 260 }}>
                         {variablesText(r)}
                       </td>
                       <td className="small nowrap">{sourceText(r)}</td>
@@ -412,6 +419,7 @@ export default function DataTab({ ws }: TabProps) {
                   <th className="num">Quarantined</th>
                   <th>SHA-256</th>
                   <th>Uploaded</th>
+                  <th>Column notes</th>
                   <th>Firebase Storage</th>
                 </tr>
               </thead>
@@ -429,6 +437,9 @@ export default function DataTab({ ws }: TabProps) {
                     <td className="small nowrap">
                       {formatDateTime(u.uploadedAt)}
                       <div className="muted">{u.uploadedByName}</div>
+                    </td>
+                    <td className="small" style={{ minWidth: 200 }}>
+                      {(u.warnings ?? []).length ? (u.warnings ?? []).join(' ') : <span className="muted">None</span>}
                     </td>
                     <td className="small">
                       {u.url ? (

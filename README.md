@@ -22,8 +22,12 @@ npm run dev          # http://localhost:5173, uses Firebase (.env)
 |---|---|
 | `npm run dev` | Development server connected to Firebase |
 | `npm run build` | Type-check and production build (`dist/`) |
-| `npm test` | Engine unit tests + full analyst/reviewer workflow test (in-memory) |
+| `npm test` | All unit, service-integration and UI tests (in-memory store; never touches Firebase) |
+| `npm run test:coverage` | Same, with a coverage report |
+| `npm run test:live` | Opt-in smoke test against the Firebase project in `.env`: writes probe documents to the app's collections and Storage paths, then deletes them |
 | `npm run dev:local` | **Local test mode**: same app, data kept in the browser only (never sent to Firebase). For demos and UI testing; not included in production builds. |
+
+The test cases are mapped to the brief's requirements in [tests/TEST_CASES.md](tests/TEST_CASES.md).
 
 ## Firebase configuration
 
@@ -32,7 +36,7 @@ npm run dev          # http://localhost:5173, uses Firebase (.env)
 - **Storage** stores the uploaded CSV files and the generated PDF reports, under `amie/assessments/{id}/uploads|reports/`.
 - Firebase Authentication is **not** used, as specified. Accounts are Firestore documents. Passwords are hashed in the browser with PBKDF2-SHA256 (600,000 iterations, random salt) and are never stored in plain text.
 - `firestore.rules` and `storage.rules` enforce data integrity: no deletes, append-only audit and review history, immutable results and method versions. Deploy them with `firebase deploy --only firestore:rules,storage --project <projectId>`. Deploying replaces the project's existing rules, so merge them if the project is shared with other apps.
-- If Storage is unavailable (for example, it isn't enabled for the project), records and report references are still saved. The app shows the storage error, and the PDF can still be downloaded from the page.
+- **Storage must be enabled once in the Firebase console** (Build → Storage → Get started) for the bucket named in `VITE_FIREBASE_STORAGE_BUCKET`. New projects need the Blaze (pay-as-you-go) plan for this. Until it is enabled, uploads return "Firebase Storage is not enabled for this project". Records and report references are still saved, the storage error is shown, and the PDF can still be downloaded from the page.
 
 ## Roles
 

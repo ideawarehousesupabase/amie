@@ -104,7 +104,7 @@ export class LocalRepo implements Repo {
     this.persist();
   }
 
-  async putFile(path: string, data: Blob): Promise<StoredFile> {
+  async putFile(path: string, data: Blob, _contentType?: string): Promise<StoredFile> {
     this.files.set(path, data);
     const url =
       typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof window !== 'undefined'

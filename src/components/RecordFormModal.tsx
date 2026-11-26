@@ -203,6 +203,7 @@ export default function RecordFormModal({
                       <td>
                         <input
                           className="input mono"
+                          aria-label="Input name"
                           value={v.name}
                           disabled={isLocked}
                           onChange={(e) => setVars((l) => l.map((x) => (x.key === v.key ? { ...x, name: e.target.value } : x)))}
@@ -211,6 +212,7 @@ export default function RecordFormModal({
                       <td>
                         <input
                           className="input"
+                          aria-label={`Unit of ${v.name || "new input"}`}
                           value={v.unit}
                           disabled={isLocked}
                           onChange={(e) => setVars((l) => l.map((x) => (x.key === v.key ? { ...x, unit: e.target.value } : x)))}
@@ -219,6 +221,7 @@ export default function RecordFormModal({
                       <td>
                         <input
                           className={`input ${err ? 'invalid' : ''}`}
+                          aria-label={`Value of ${v.name || "new input"}`}
                           value={v.raw}
                           disabled={isLocked}
                           onChange={(e) => setVars((l) => l.map((x) => (x.key === v.key ? { ...x, raw: e.target.value } : x)))}

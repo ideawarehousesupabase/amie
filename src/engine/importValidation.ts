@@ -90,6 +90,7 @@ export function analyseHeaders(type: RecordType, raw: string[]): HeaderAnalysis 
       const key = `var:${name}`;
       if (seen.has(key)) duplicateColumns.push(text);
       seen.add(key);
+      if (!m[2].trim()) warnings.push(`Column '${text}' has no unit; rows with a value in this column are quarantined.`);
       return { index, raw: text, kind: 'variable', key: name, unit: m[2].trim() };
     }
     warnings.push(
@@ -158,6 +159,9 @@ function validateVariables(row: RowInput, issues: FieldIssue[]): void {
     }
     if (v.raw.trim() && parseNumber(v.raw) === null) {
       issues.push({ field: name, message: `${name}: ${numberProblem(v.raw)}` });
+    }
+    if (v.raw.trim() && !v.unit.trim()) {
+      issues.push({ field: name, message: `${name}: unit is missing; name the column "${name} [unit]" (use [1] for dimensionless).` });
     }
   }
 }

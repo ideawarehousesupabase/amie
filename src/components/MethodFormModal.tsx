@@ -157,8 +157,8 @@ export default function MethodFormModal({
           </Alert>
         )}
         <div className="form-grid">
-          <Field label="Method ID" required hint={existingMatch ? `Existing method: this will be version ${version}.` : 'New method: this will be version 1.'}>
-            <input className="input mono" list="method-ids" value={methodId} onChange={(e) => setMethodId(e.target.value)} placeholder="e.g. HPLC-ASSAY-001" />
+          <Field label="Method ID" htmlFor="method-id" required hint={existingMatch ? `Existing method: this will be version ${version}.` : 'New method: this will be version 1.'}>
+            <input id="method-id" className="input mono" list="method-ids" value={methodId} onChange={(e) => setMethodId(e.target.value)} placeholder="e.g. HPLC-ASSAY-001" />
             <datalist id="method-ids">
               {knownIds.map((id) => (
                 <option key={id} value={id} />
@@ -181,6 +181,7 @@ export default function MethodFormModal({
             <input className="input" type="date" value={effectiveTo} onChange={(e) => setEffectiveTo(e.target.value)} />
           </Field>
           <Field
+            htmlFor="method-equation"
             label="Equation"
             required
             className="span-2"
@@ -188,7 +189,7 @@ export default function MethodFormModal({
             hint="Use variable names with + - * / ^ and parentheses; functions sqrt, ln, log10, exp, abs. Exactly one variable must be the reference-standard potency."
           >
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input mono" value={equation} onChange={(e) => setEquation(e.target.value)} onBlur={detect} placeholder="result = …" />
+              <input id="method-equation" className="input mono" value={equation} onChange={(e) => setEquation(e.target.value)} onBlur={detect} placeholder="result = …" />
               <Button variant="secondary" onClick={detect}>
                 Detect variables
               </Button>
@@ -226,21 +227,21 @@ export default function MethodFormModal({
                         </select>
                       </td>
                       <td style={{ minWidth: 90 }}>
-                        <input className="input" value={r.unit} onChange={(e) => updateRow(i, { unit: e.target.value })} placeholder="mg" />
+                        <input className="input" aria-label={`Unit of ${r.name}`} value={r.unit} onChange={(e) => updateRow(i, { unit: e.target.value })} placeholder="mg" />
                       </td>
                       <td style={{ minWidth: 150 }}>
-                        <input className="input" value={r.description} onChange={(e) => updateRow(i, { description: e.target.value })} />
+                        <input className="input" aria-label={`Description of ${r.name}`} value={r.description} onChange={(e) => updateRow(i, { description: e.target.value })} />
                       </td>
                       <td style={{ minWidth: 100 }}>
                         {r.kind === 'constant' ? (
-                          <input className="input" value={r.value} onChange={(e) => updateRow(i, { value: e.target.value })} />
+                          <input className="input" aria-label={`Approved value of ${r.name}`} value={r.value} onChange={(e) => updateRow(i, { value: e.target.value })} />
                         ) : (
                           <span className="muted small">{r.kind === 'input' ? 'From each record' : 'From the assessment'}</span>
                         )}
                       </td>
                       <td style={{ minWidth: 130 }}>
                         {needsU ? (
-                          <select className="select" value={r.uncertaintyType} onChange={(e) => updateRow(i, { uncertaintyType: e.target.value as UncertaintyType | '' })}>
+                          <select className="select" aria-label={`Uncertainty type of ${r.name}`} value={r.uncertaintyType} onChange={(e) => updateRow(i, { uncertaintyType: e.target.value as UncertaintyType | '' })}>
                             <option value="">Select</option>
                             <option value="absolute">Absolute ({r.unit || 'unit'})</option>
                             <option value="relative">Relative (% of value)</option>
@@ -250,7 +251,7 @@ export default function MethodFormModal({
                         )}
                       </td>
                       <td style={{ minWidth: 100 }}>
-                        {needsU ? <input className="input" value={r.uncertaintyValue} onChange={(e) => updateRow(i, { uncertaintyValue: e.target.value })} /> : null}
+                        {needsU ? <input className="input" aria-label={`Standard uncertainty of ${r.name}`} value={r.uncertaintyValue} onChange={(e) => updateRow(i, { uncertaintyValue: e.target.value })} /> : null}
                       </td>
                     </tr>
                   );
@@ -266,12 +267,12 @@ export default function MethodFormModal({
           </Field>
           <Field label="Rounding rule" required hint="Applied to reported, recalculated and corrected results.">
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" style={{ width: 70 }} value={roundingDigits} onChange={(e) => setRoundingDigits(e.target.value)} placeholder="1" />
-              <select className="select" value={roundingMode} onChange={(e) => setRoundingMode(e.target.value as 'decimals' | 'significant')}>
+              <input className="input" aria-label="Rounding digits" style={{ width: 70 }} value={roundingDigits} onChange={(e) => setRoundingDigits(e.target.value)} placeholder="1" />
+              <select className="select" aria-label="Rounding mode" value={roundingMode} onChange={(e) => setRoundingMode(e.target.value as 'decimals' | 'significant')}>
                 <option value="decimals">decimal places</option>
                 <option value="significant">significant figures</option>
               </select>
-              <select className="select" value={tie} onChange={(e) => setTie(e.target.value as TieRule)}>
+              <select className="select" aria-label="Rounding tie rule" value={tie} onChange={(e) => setTie(e.target.value as TieRule)}>
                 <option value="half_up">round half up</option>
                 <option value="half_even">round half to even</option>
               </select>

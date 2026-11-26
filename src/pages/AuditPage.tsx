@@ -43,7 +43,7 @@ export default function AuditPage() {
           flush
           actions={
             <>
-              <select className="select" style={{ width: 220 }} value={action} onChange={(e) => setAction(e.target.value)}>
+              <select className="select" aria-label="Filter by action" style={{ width: 220 }} value={action} onChange={(e) => setAction(e.target.value)}>
                 <option value="">All actions</option>
                 {actions.map((a) => (
                   <option key={a} value={a}>
@@ -51,7 +51,7 @@ export default function AuditPage() {
                   </option>
                 ))}
               </select>
-              <input className="input" style={{ width: 260 }} placeholder="Search summary, user or assessment" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input className="input" aria-label="Search the audit trail" style={{ width: 260 }} placeholder="Search summary, user or assessment" value={search} onChange={(e) => setSearch(e.target.value)} />
             </>
           }
           title={`${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'}`}

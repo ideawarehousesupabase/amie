@@ -90,7 +90,7 @@ export default function AssessmentsPage() {
           <Card
             title={status ? STATUS_LABELS[status] : 'All assessments'}
             actions={
-              <input className="input" style={{ width: 280 }} placeholder="Search ID, title, lot or analyst" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input className="input" aria-label="Search assessments" style={{ width: 280 }} placeholder="Search ID, title, lot or analyst" value={search} onChange={(e) => setSearch(e.target.value)} />
             }
             flush
           >

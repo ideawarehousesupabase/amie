@@ -101,7 +101,7 @@ export default function GateTab({ ws, runNow, running }: TabProps) {
         title="Historical dependency tracing"
         subtitle="Exposure is based on the reference-standard lot, test dates, the standard's validity period, method-effective dates and sample-batch relationships"
         actions={
-          <select className="select" style={{ width: 170 }} value={filter} onChange={(e) => setFilter(e.target.value as TraceStatus | 'all')}>
+          <select className="select" aria-label="Filter traced records" style={{ width: 170 }} value={filter} onChange={(e) => setFilter(e.target.value as TraceStatus | 'all')}>
             <option value="all">All traced records</option>
             <option value="included">Exposed</option>
             <option value="flagged">Flagged for investigation</option>

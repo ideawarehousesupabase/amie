@@ -1119,3 +1119,7 @@ table.table {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Long monospace text (inputs, equations) must still wrap inside its cell. */
+.table .mono.wrap-anywhere {
+  white-space: normal;
+}

@@ -29,7 +29,7 @@ export interface QuarantineFinding {
 export interface ReportModel {
   assessment: Pick<
     AssessmentDoc,
-    'id' | 'title' | 'issueType' | 'issueDescription' | 'discoveredDate' | 'status' | 'createdByName' | 'createdAt' | 'reviewCycle' | 'signedOffAt' | 'signedOffByName' | 'signOffStatement' | 'submittedAt' | 'submittedByName'
+    'id' | 'title' | 'issueType' | 'issueDescription' | 'discoveredDate' | 'status' | 'createdByName' | 'createdAt' | 'reviewCycle' | 'signedOffAt' | 'signedOffByName' | 'signOffStatement' | 'submittedAt' | 'submittedByName' | 'enteredValues'
   >;
   run: RunSummaryDoc;
   results: RecordResultDoc[];
@@ -60,6 +60,7 @@ export async function buildReportModel(a: AssessmentDoc): Promise<ReportModel> {
       signOffStatement: a.signOffStatement,
       submittedAt: a.submittedAt,
       submittedByName: a.submittedByName,
+      enteredValues: a.enteredValues,
     },
     run: summary,
     results,

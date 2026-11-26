@@ -136,6 +136,7 @@ export async function importCsv(
     rows: validation.rows.length,
     accepted: validation.accepted,
     quarantined: validation.quarantined,
+    warnings: validation.analysis.warnings,
     uploadedAt: now,
     uploadedBy: user.id,
     uploadedByName: user.name,

@@ -2,9 +2,8 @@ import { useState } from 'react';
 import AssessmentFormFields from '../../components/AssessmentFormFields';
 import { Button, Card, CheckIcon, KeyValue, ModeBadge } from '../../components/ui';
 import { CORRECTION_APPROVAL_LABELS, ISSUE_TYPE_LABELS } from '../../engine/types';
-import { fmt } from '../../engine/util';
 import { formatDate, formatDateTime } from '../../lib/util';
-import { formFromAssessment, updateAssessmentDetails } from '../../services/assessments';
+import { displayValue, formFromAssessment, updateAssessmentDetails } from '../../services/assessments';
 import { useUser } from '../../state/session';
 import { useToast } from '../../state/toast';
 import type { TabProps } from '../AssessmentPage';
@@ -139,7 +138,7 @@ export default function OverviewTab({ ws, goTo, runNow, running }: TabProps) {
               ['Date identified', formatDate(a.discoveredDate)],
               ['Reference standard', a.standard.name],
               ['Lot', <span key="l" className="mono">{a.standard.lotId}</span>],
-              ['Originally assigned potency', `${fmt(a.standard.originalPotency)} ${unit}`],
+              ['Originally assigned potency', `${displayValue(a.enteredValues?.originalPotency, a.standard.originalPotency)} ${unit}`],
               ['Validity period', `${formatDate(a.standard.validFrom)} to ${formatDate(a.standard.validTo)}`],
               ['Affected period', a.affectedFrom || a.affectedTo ? `${formatDate(a.affectedFrom || a.standard.validFrom)} to ${formatDate(a.affectedTo || a.standard.validTo)}` : 'Same as validity period'],
             ]}
@@ -147,12 +146,12 @@ export default function OverviewTab({ ws, goTo, runNow, running }: TabProps) {
           <div className="form-section-title mt-8">Correction information</div>
           <KeyValue
             items={[
-              ['Corrected potency', c.correctedPotency === null ? 'Not recorded' : `${fmt(c.correctedPotency)} ${unit}`],
+              ['Corrected potency', c.correctedPotency === null ? 'Not recorded' : `${displayValue(a.enteredValues?.correctedPotency, c.correctedPotency)} ${unit}`],
               ['Approval status', CORRECTION_APPROVAL_LABELS[c.approvalStatus]],
               ['Approval reference', c.approvalReference],
               ['Approved by', c.approvedBy],
               ['Approval date', c.approvalDate ? formatDate(c.approvalDate) : ''],
-              ['Expanded uncertainty', c.expandedUncertainty === null ? 'Not recorded' : `U = ${fmt(c.expandedUncertainty)} ${unit} (k = ${fmt(c.coverageFactor)})`],
+              ['Expanded uncertainty', c.expandedUncertainty === null ? 'Not recorded' : `U = ${displayValue(a.enteredValues?.expandedUncertainty, c.expandedUncertainty)} ${unit} (k = ${displayValue(a.enteredValues?.coverageFactor, c.coverageFactor)})`],
               ['Uncertainty source', c.uncertaintySource],
             ]}
           />
