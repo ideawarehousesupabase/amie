@@ -1,10 +1,11 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { initializeFirestore, type Firestore } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 /**
  * Central Firebase configuration. Every value comes from the VITE_FIREBASE_*
  * variables in the project's .env file; nothing is hard-coded elsewhere.
+ * AMIE uses Cloud Firestore only (no Firebase Storage or Authentication), so
+ * it runs on the free Spark plan.
  */
 const env = import.meta.env;
 
@@ -22,24 +23,22 @@ const REQUIRED_ENV = [
   'VITE_FIREBASE_API_KEY',
   'VITE_FIREBASE_AUTH_DOMAIN',
   'VITE_FIREBASE_PROJECT_ID',
-  'VITE_FIREBASE_STORAGE_BUCKET',
   'VITE_FIREBASE_MESSAGING_SENDER_ID',
   'VITE_FIREBASE_APP_ID',
 ] as const;
 
 export const missingFirebaseEnv: string[] = REQUIRED_ENV.filter((key) => !env[key]);
 
-let services: { app: FirebaseApp; db: Firestore; storage: FirebaseStorage } | null = null;
+let services: { app: FirebaseApp; db: Firestore } | null = null;
 
-export function getFirebase(): { app: FirebaseApp; db: Firestore; storage: FirebaseStorage } {
+export function getFirebase(): { app: FirebaseApp; db: Firestore } {
   if (missingFirebaseEnv.length) {
     throw new Error(`Firebase configuration is incomplete. Missing: ${missingFirebaseEnv.join(', ')}`);
   }
   if (!services) {
     const app = initializeApp(firebaseConfig);
     const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
-    const storage = getStorage(app);
-    services = { app, db, storage };
+    services = { app, db };
   }
   return services;
 }

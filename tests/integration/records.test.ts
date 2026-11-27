@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { setRepo } from '../../src/data';
 import { validateFile } from '../../src/engine/importValidation';
 import { listAuditForAssessment } from '../../src/services/audit';
+import { loadFile } from '../../src/services/files';
 import { createAssessment } from '../../src/services/assessments';
 import {
   RecordValidationError,
@@ -47,9 +48,13 @@ describe('CSV import', () => {
     const { analyst, a } = await setup();
     const { upload, storageWarning } = await importText(analyst, a.id, 'cds', CDS_CSV, 'cds.csv');
     expect(storageWarning).toBeNull();
-    expect(upload).toMatchObject({ rows: 7, accepted: 6, quarantined: 1, recordType: 'cds', fileName: 'cds.csv' });
+    expect(upload).toMatchObject({ rows: 7, accepted: 6, quarantined: 1, recordType: 'cds', fileName: 'cds.csv', storageError: null });
     expect(upload.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(upload.storagePath).toMatch(new RegExp(`^amie/assessments/${a.id}/uploads/upl_.+-cds\\.csv$`));
+    // The CSV file itself is kept in Firestore (no Firebase Storage) and can be retrieved exactly.
+    expect(upload.fileId).toMatch(/^file_/);
+    const stored = await loadFile(upload.fileId!);
+    expect(await stored.blob.text()).toBe(CDS_CSV);
+    expect(stored.file).toMatchObject({ assessmentId: a.id, kind: 'csv', sha256: upload.sha256 });
     const records = await listRecords(a.id);
     const t7 = records.find((r) => r.fields.test_id === 'T-007')!;
     expect(t7.status).toBe('quarantined');
@@ -68,12 +73,17 @@ describe('CSV import', () => {
     expect((await listAuditForAssessment(a.id)).map((e) => e.action)).toContain('import.csv_rejected');
   });
 
-  it('keeps the records and reports the error when Firebase Storage is unavailable', async () => {
+  it('keeps the records and reports the error when the file copy cannot be saved', async () => {
     const { repo, analyst, a } = await setup();
-    setRepo(Object.assign(Object.create(Object.getPrototypeOf(repo)), repo, { putFile: async () => Promise.reject(new Error('no bucket')) }));
+    setRepo(
+      Object.assign(Object.create(Object.getPrototypeOf(repo)), repo, {
+        setMany: (col: string, items: { id: string; data: object }[]) =>
+          col === 'storedFileChunks' ? Promise.reject(new Error('quota exceeded')) : repo.setMany(col, items),
+      }),
+    );
     const { upload, storageWarning } = await importText(analyst, a.id, 'lims', LIMS_CSV, 'lims.csv');
-    expect(storageWarning).toBe('no bucket');
-    expect(upload).toMatchObject({ storagePath: null, url: null, storageError: 'no bucket' });
+    expect(storageWarning).toBe('quota exceeded');
+    expect(upload).toMatchObject({ fileId: null, storageError: 'quota exceeded' });
     expect(await listRecords(a.id)).toHaveLength(6);
     setRepo(repo);
   });
@@ -81,7 +91,7 @@ describe('CSV import', () => {
   it('only allows the preparing analyst to import', async () => {
     const { reviewer, a } = await setup();
     const v = validateFile('lims', parseCsvText(LIMS_CSV), new Set());
-    await expect(importCsv(reviewer, a, 'lims', { name: 'x.csv', size: 1, text: LIMS_CSV, blob: new Blob([LIMS_CSV]) }, v)).rejects.toThrow(/Analyst/);
+    await expect(importCsv(reviewer, a, 'lims', { name: 'x.csv', size: 1, text: LIMS_CSV }, v)).rejects.toThrow(/Analyst/);
   });
 
   it('treats only accepted records as existing, so corrected data can be re-imported', async () => {

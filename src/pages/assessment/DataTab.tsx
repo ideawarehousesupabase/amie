@@ -14,12 +14,26 @@ import {
   rowOf,
   type CsvFileInput,
 } from '../../services/records';
+import { loadFile } from '../../services/files';
 import type { ImportedRecordDoc } from '../../services/types';
 import { useUser } from '../../state/session';
 import { useToast } from '../../state/toast';
 import type { TabProps } from '../AssessmentPage';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** Read a file copy back from Firestore (checksum verified) and download it. */
+export function useStoredFileDownload(): (fileId: string, fileName: string) => Promise<void> {
+  const toast = useToast();
+  return async (fileId, fileName) => {
+    try {
+      const { blob } = await loadFile(fileId);
+      downloadBlob(blob, fileName);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+}
 
 export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
@@ -44,6 +58,7 @@ function variablesText(r: ImportedRecordDoc): string {
 export default function DataTab({ ws }: TabProps) {
   const user = useUser();
   const toast = useToast();
+  const downloadStored = useStoredFileDownload();
   const a = ws.assessment;
   const [type, setType] = useState<RecordType>('cds');
   const [filter, setFilter] = useState<'all' | 'accepted' | 'quarantined'>('all');
@@ -81,7 +96,7 @@ export default function DataTab({ ws }: TabProps) {
       const text = await file.text();
       const table = parseCsvText(text);
       const validation = validateFile(t, table, existingKeys(ws.records, t));
-      setPreview({ type: t, file: { name: file.name, size: file.size, text, blob: file }, validation });
+      setPreview({ type: t, file: { name: file.name, size: file.size, text }, validation });
     } catch (e) {
       toast.error(`The file could not be read: ${errorMessage(e)}`);
     }
@@ -93,7 +108,7 @@ export default function DataTab({ ws }: TabProps) {
     try {
       const { upload, storageWarning } = await importCsv(user, a, preview.type, preview.file, preview.validation);
       toast.success(`${upload.fileName}: ${upload.accepted} record(s) accepted, ${upload.quarantined} quarantined.`);
-      if (storageWarning) toast.warning(`The records were saved, but the CSV file could not be stored in Firebase Storage: ${storageWarning}`);
+      if (storageWarning) toast.warning(`The records were saved, but the copy of the CSV file could not be saved: ${storageWarning}`);
       setPreview(null);
       setType(preview.type);
       await ws.reload();
@@ -420,7 +435,7 @@ export default function DataTab({ ws }: TabProps) {
                   <th>SHA-256</th>
                   <th>Uploaded</th>
                   <th>Column notes</th>
-                  <th>Firebase Storage</th>
+                  <th>File copy</th>
                 </tr>
               </thead>
               <tbody>
@@ -442,12 +457,12 @@ export default function DataTab({ ws }: TabProps) {
                       {(u.warnings ?? []).length ? (u.warnings ?? []).join(' ') : <span className="muted">None</span>}
                     </td>
                     <td className="small">
-                      {u.url ? (
-                        <a href={u.url} target="_blank" rel="noreferrer">
-                          Open stored file
-                        </a>
+                      {u.fileId ? (
+                        <Button variant="ghost" size="sm" onClick={() => void downloadStored(u.fileId!, u.fileName)}>
+                          Download
+                        </Button>
                       ) : (
-                        <span className="error-text">Not stored: {u.storageError}</span>
+                        <span className="error-text">Not saved: {u.storageError}</span>
                       )}
                     </td>
                   </tr>

@@ -105,7 +105,7 @@ export const fresh = async (id: string): Promise<AssessmentDoc> => (await getAss
 export async function importText(user: SessionUser, assessmentId: string, type: RecordType, text: string, name: string) {
   const a = await fresh(assessmentId);
   const validation = validateFile(type, parseCsvText(text), existingKeys(await listRecords(a.id), type));
-  return importCsv(user, a, type, { name, size: text.length, text, blob: new Blob([text], { type: 'text/csv' }) }, validation);
+  return importCsv(user, a, type, { name, size: text.length, text }, validation);
 }
 
 export async function approvedMethod(analyst: SessionUser, reviewer: SessionUser, over: Partial<MethodDraft> = {}) {

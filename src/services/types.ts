@@ -54,8 +54,8 @@ export interface UploadRef {
   fileName: string;
   size: number;
   sha256: string;
-  storagePath: string | null;
-  url: string | null;
+  /** Id of the file copy kept in Firestore (storedFiles); null if it could not be saved. */
+  fileId: string | null;
   storageError: string | null;
   rows: number;
   accepted: number;
@@ -71,8 +71,8 @@ export interface ReportRef {
   reportId: string;
   runId: string;
   fileName: string;
-  storagePath: string | null;
-  url: string | null;
+  /** Id of the file copy kept in Firestore (storedFiles); null if it could not be saved. */
+  fileId: string | null;
   storageError: string | null;
   contentChecksum: string;
   status: AssessmentStatus;
@@ -252,4 +252,7 @@ export const COLLECTIONS = {
   calculationResults: 'calculationResults',
   reviewHistory: 'reviewHistory',
   auditLogs: 'auditLogs',
+  /** Uploaded CSV files and generated PDF reports, stored in Firestore (no Firebase Storage). */
+  storedFiles: 'storedFiles',
+  storedFileChunks: 'storedFileChunks',
 } as const;

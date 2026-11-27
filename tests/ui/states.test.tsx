@@ -40,30 +40,45 @@ describe('empty states before the first run', () => {
   });
 });
 
-describe('Firebase Storage failures', () => {
-  it('keeps imported records and shows that the CSV file was not stored', async () => {
+/** Simulate a failure while saving file chunks in Firestore (e.g. the free-plan quota). */
+const failingChunks = (repo: LocalRepo): Partial<Repo> => ({
+  setMany: (col: string, items: { id: string; data: object }[]) =>
+    col === 'storedFileChunks' ? Promise.reject(new Error('quota exceeded')) : repo.setMany(col, items),
+});
+
+describe('file copy failures (Firestore file store)', () => {
+  it('keeps imported records and shows that the CSV file copy was not saved', async () => {
     const repo = freshRepo();
     const analyst = await makeUser('analyst');
     const reviewer = await makeUser('reviewer');
     await approvedMethod(analyst, reviewer);
     const a = await createAssessment(analyst, assessmentForm());
-    setRepo(withOverrides(repo, { putFile: () => Promise.reject(new Error('Storage bucket unavailable')) }));
+    setRepo(withOverrides(repo, failingChunks(repo)));
     const { user } = renderApp(`/assessments/${a.id}?tab=data`, analyst);
     await user.upload(await screen.findByLabelText('LIMS CSV file'), new File([LIMS_CSV], 'lims.csv', { type: 'text/csv' }));
     await user.click(await screen.findByRole('button', { name: 'Import 6 row(s)' }));
-    await toast(/could not be stored in Firebase Storage: Storage bucket unavailable/);
-    expect(await screen.findByText('Not stored: Storage bucket unavailable')).toBeInTheDocument();
+    await toast('The records were saved, but the copy of the CSV file could not be saved: quota exceeded');
+    expect(await screen.findByText('Not saved: quota exceeded')).toBeInTheDocument();
   });
 
-  it('still provides the PDF when the report cannot be stored', async () => {
+  it('still provides the PDF when the report copy cannot be saved', async () => {
     const { repo, analyst, assessment } = await scenario();
-    setRepo(withOverrides(repo, { putFile: () => Promise.reject(new Error('Storage bucket unavailable')) }));
+    setRepo(withOverrides(repo, failingChunks(repo)));
     const { user } = renderApp(`/assessments/${assessment.id}?tab=report`, analyst);
     await user.click(await screen.findByRole('button', { name: 'Generate evidence report' }));
-    await toast(/could not be stored in Firebase Storage: Storage bucket unavailable\. Download it from this page\./);
+    await toast('The PDF could not be saved in Firestore: quota exceeded. Download it from this page.');
     expect(await screen.findByText('Report ready')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Download AMIE-/ })).toBeInTheDocument();
-    expect(screen.getByText('Not stored: Storage bucket unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Not saved: quota exceeded')).toBeInTheDocument();
+  });
+
+  it('reports an error when a stored file cannot be read back', async () => {
+    const { repo, analyst, assessment } = await scenario();
+    setRepo(withOverrides(repo, { whereEq: (col: string, f) => (col === 'storedFileChunks' ? Promise.resolve([]) : repo.whereEq(col, f)) } as Partial<Repo>));
+    const { user } = renderApp(`/assessments/${assessment.id}?tab=data`, analyst);
+    const uploads = (await screen.findByText('Uploaded files')).closest('section') as HTMLElement;
+    await user.click(within(uploads).getAllByRole('button', { name: 'Download' })[0]);
+    await toast(/is incomplete \(0 of 1 parts found\)/);
   });
 });
 

@@ -1,15 +1,11 @@
 /**
  * Persistence interface used by the services. The production implementation
- * is Firebase (Firestore + Storage). An in-memory implementation exists only
+ * is Cloud Firestore only (no Firebase Storage); files are kept as Firestore
+ * documents by services/files.ts. An in-memory implementation exists only
  * for automated tests and the `npm run dev:local` test mode.
  */
 
 export type EqFilter = [field: string, value: unknown];
-
-export interface StoredFile {
-  path: string;
-  url: string;
-}
 
 export interface Repo {
   readonly kind: 'firebase' | 'local';
@@ -28,7 +24,6 @@ export interface Repo {
   setMany(collection: string, items: { id: string; data: object }[]): Promise<void>;
   /** Append an item to an array field and apply `extra` top-level fields. */
   appendToArray(collection: string, id: string, field: string, item: object, extra?: object): Promise<void>;
-  putFile(path: string, data: Blob, contentType: string): Promise<StoredFile>;
 }
 
 export class PersistenceError extends Error {}

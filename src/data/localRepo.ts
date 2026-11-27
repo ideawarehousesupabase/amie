@@ -1,4 +1,4 @@
-import { plain, type EqFilter, type Repo, type StoredFile } from './repo';
+import { plain, type EqFilter, type Repo } from './repo';
 
 /**
  * In-memory repository for automated tests and the local test mode
@@ -8,7 +8,6 @@ import { plain, type EqFilter, type Repo, type StoredFile } from './repo';
 export class LocalRepo implements Repo {
   readonly kind = 'local' as const;
   private data = new Map<string, Map<string, Record<string, unknown>>>();
-  private files = new Map<string, Blob>();
 
   constructor(private readonly persistKey?: string) {
     if (persistKey && typeof localStorage !== 'undefined') {
@@ -102,14 +101,5 @@ export class LocalRepo implements Repo {
     const list = Array.isArray(existing[field]) ? (existing[field] as unknown[]) : [];
     this.col(col).set(id, { ...existing, [field]: [...list, plain(item)], ...(extra ? plain(extra) : {}) });
     this.persist();
-  }
-
-  async putFile(path: string, data: Blob, _contentType?: string): Promise<StoredFile> {
-    this.files.set(path, data);
-    const url =
-      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof window !== 'undefined'
-        ? URL.createObjectURL(data)
-        : `local-file://${path}`;
-    return { path, url };
   }
 }

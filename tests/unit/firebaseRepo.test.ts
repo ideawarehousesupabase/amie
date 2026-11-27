@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../src/lib/firebase', () => ({ getFirebase: () => ({ db: { name: 'db' }, storage: { name: 'storage' } }) }));
+vi.mock('../../src/lib/firebase', () => ({ getFirebase: () => ({ db: { name: 'db' } }) }));
 
 vi.mock('firebase/firestore', () => {
   class Timestamp {
@@ -28,14 +28,7 @@ vi.mock('firebase/firestore', () => {
   };
 });
 
-vi.mock('firebase/storage', () => ({
-  ref: vi.fn((_s: unknown, path: string) => ({ path })),
-  uploadBytes: vi.fn(),
-  getDownloadURL: vi.fn(),
-}));
-
 const firestore = await import('firebase/firestore');
-const storage = await import('firebase/storage');
 const { FirebaseRepo } = await import('../../src/data/firebaseRepo');
 const { PersistenceError } = await import('../../src/data/repo');
 
@@ -127,14 +120,9 @@ describe('FirebaseRepo', () => {
 
   it.each([
     [{ code: 'permission-denied', message: 'Missing or insufficient permissions.' }, /permission denied/],
-    [{ code: 'storage/unauthorized', message: 'User does not have permission.' }, /permission denied/],
     [{ code: 'unavailable', message: 'offline' }, /unreachable/],
     [{ code: 'invalid-argument', message: 'API key not valid. Please pass a valid API key.' }, /API key in \.env is not valid/],
-    [{ code: 'storage/unknown', message: 'bucket does not exist' }, /Storage is not available/],
-    [
-      { code: 'storage/unknown', status_: 404, message: 'Firebase Storage: An unknown error occurred, please check the error payload for server response.' },
-      /Firebase Storage is not enabled for this project \(bucket not found\)\. Enable Storage in the Firebase console\./,
-    ],
+    [{ code: 'resource-exhausted', message: 'Quota exceeded.' }, /daily Firestore quota of the free plan has been reached/],
     [{ message: 'boom' }, /Could not save to c: boom/],
   ])('maps Firebase error %o to a readable message', async (err, expected) => {
     vi.mocked(firestore.setDoc).mockRejectedValue(err as never);
@@ -148,13 +136,5 @@ describe('FirebaseRepo', () => {
     expect(firestore.updateDoc).toHaveBeenLastCalledWith({ path: 'assessments/A1' }, { status: 'draft' });
     await repo.appendToArray('assessments', 'A1', 'uploads', { f: 1 }, { updatedAt: 't' });
     expect(firestore.updateDoc).toHaveBeenLastCalledWith({ path: 'assessments/A1' }, { uploads: { arrayUnion: { f: 1 } }, updatedAt: 't' });
-  });
-
-  it('uploads files to Storage with their content type and returns the download URL', async () => {
-    vi.mocked(storage.uploadBytes).mockResolvedValue({} as never);
-    vi.mocked(storage.getDownloadURL).mockResolvedValue('https://files.test/x.csv');
-    const blob = new Blob(['a,b']);
-    expect(await new FirebaseRepo().putFile('amie/x.csv', blob, 'text/csv')).toEqual({ path: 'amie/x.csv', url: 'https://files.test/x.csv' });
-    expect(storage.uploadBytes).toHaveBeenCalledWith({ path: 'amie/x.csv' }, blob, { contentType: 'text/csv' });
   });
 });

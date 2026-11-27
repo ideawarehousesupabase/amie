@@ -1,30 +1,34 @@
 import { deleteDoc, doc } from 'firebase/firestore';
-import { deleteObject, ref } from 'firebase/storage';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { setRepo } from '../../src/data';
 import { FirebaseRepo } from '../../src/data/firebaseRepo';
 import { getFirebase } from '../../src/lib/firebase';
+import { loadFile, saveFile } from '../../src/services/files';
+import type { SessionUser } from '../../src/services/types';
 
 /**
  * Opt-in smoke test against the Firebase project configured in .env
- * (`npm run test:live`). It exercises every repository operation the app uses
- * on the app's own collections and Storage paths, using clearly marked probe
- * documents (no accounts, no credentials, no personal data), then deletes them.
- * Probe documents are shaped so the app never lists them even if cleanup fails.
+ * (`npm run test:live`). It exercises every repository operation the app uses,
+ * on the app's own Firestore collections (Firestore only, no Firebase Storage),
+ * with clearly marked probe documents (no accounts, credentials or personal
+ * data), then deletes them. Probe documents are shaped so the app never lists
+ * them even if cleanup fails.
  */
 const LIVE = import.meta.env.MODE === 'live';
 const PROBE = `amie-live-probe-${Date.now().toString(36)}`;
 const created: { col: string; id: string }[] = [];
-const files: string[] = [];
+const probeUser: SessionUser = { id: 'u_live_probe', name: 'Live probe', email: 'probe@amie.test', role: 'analyst' };
 
-describe.skipIf(!LIVE)('live Firebase project', () => {
+describe.skipIf(!LIVE)('live Firebase project (Firestore only)', () => {
   const repo = new FirebaseRepo();
   const track = (col: string, id: string) => created.push({ col, id });
 
+  beforeAll(() => setRepo(repo));
+
   afterAll(async () => {
-    const { db, storage } = getFirebase();
+    const { db } = getFirebase();
     const failures: string[] = [];
     for (const c of created) await deleteDoc(doc(db, c.col, c.id)).catch((e: Error) => failures.push(`${c.col}/${c.id}: ${e.message}`));
-    for (const f of files) await deleteObject(ref(storage, f)).catch((e: Error) => failures.push(`${f}: ${e.message}`));
     if (failures.length) console.warn(`Probe cleanup incomplete (rules may forbid deletes):\n${failures.join('\n')}`);
   });
 
@@ -59,16 +63,20 @@ describe.skipIf(!LIVE)('live Firebase project', () => {
     expect((await repo.recent('auditLogs', 'timestamp', 1)).length).toBeLessThanOrEqual(1);
   });
 
-  it('stores CSV and PDF files in Storage and returns download URLs', async () => {
-    for (const [name, type, body] of [
-      ['probe.csv', 'text/csv', 'a,b\n1,2\n'],
-      ['probe.pdf', 'application/pdf', '%PDF-1.3 probe'],
+  it('stores CSV and PDF files in Firestore and reads them back verified', async () => {
+    const csv = 'test_id,result\nT-1,98.4\n'.repeat(20000);
+    const pdf = new Uint8Array(400_000).map((_, i) => (i * 7) % 256);
+    for (const [kind, contentType, content] of [
+      ['csv', 'text/csv', csv],
+      ['pdf', 'application/pdf', pdf],
     ] as const) {
-      const path = `amie/assessments/${PROBE}/${name.endsWith('.csv') ? 'uploads' : 'reports'}/${name}`;
-      files.push(path);
-      const stored = await repo.putFile(path, new Blob([body], { type }), type);
-      expect(stored.url).toMatch(/^https:\/\//);
-      expect(await (await fetch(stored.url)).text()).toBe(body);
+      const file = await saveFile(probeUser, { assessmentId: PROBE, kind, fileName: `probe.${kind}`, contentType, content });
+      track('storedFiles', file.id);
+      for (let i = 0; i < file.chunkCount; i++) track('storedFileChunks', `${file.id}__${String(i).padStart(4, '0')}`);
+      expect(file.chunkCount).toBeGreaterThan(1);
+      const { blob } = await loadFile(file.id);
+      if (kind === 'csv') expect(await blob.text()).toBe(csv);
+      else expect(new Uint8Array(await blob.arrayBuffer())).toEqual(pdf);
     }
   });
 });

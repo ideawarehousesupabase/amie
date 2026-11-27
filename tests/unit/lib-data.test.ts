@@ -110,7 +110,6 @@ describe('data layer', () => {
     await repo.appendToArray('c', '4', 'list', { a: 2 });
     expect(await repo.get('c', '4')).toEqual({ id: '4', list: [{ a: 1 }, { a: 2 }], flag: true });
     await expect(repo.appendToArray('c', 'none', 'list', {})).rejects.toThrow(/No document/);
-    expect(await repo.putFile('amie/x.csv', new Blob(['a']), 'text/csv')).toEqual({ path: 'amie/x.csv', url: 'local-file://amie/x.csv' });
   });
 
   it('returns copies, so callers cannot mutate stored documents', async () => {

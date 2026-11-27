@@ -64,5 +64,19 @@ service cloud.firestore {
       allow create: if request.resource.data.serverTime == request.time;
       allow update, delete: if false;
     }
+
+    // Uploaded CSV files and generated PDF reports (Firestore only, no Firebase
+    // Storage). Files are write-once: chunks first, then the file record.
+    match /storedFiles/{fileId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['sha256', 'chunkCount', 'assessmentId']);
+      allow update, delete: if false;
+    }
+
+    match /storedFileChunks/{chunkId} {
+      allow read: if true;
+      allow create: if request.resource.data.data is string && request.resource.data.index is int;
+      allow update, delete: if false;
+    }
   }
 }

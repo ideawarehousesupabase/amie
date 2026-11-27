@@ -55,7 +55,7 @@ const LIMS_CSV = [
 
 async function upload(a: AssessmentDoc, type: 'cds' | 'lims', text: string, name: string) {
   const validation = validateFile(type, parseCsvText(text), existingKeys(await listRecords(a.id), type));
-  return importCsv(analyst, a, type, { name, size: text.length, text, blob: new Blob([text], { type: 'text/csv' }) }, validation);
+  return importCsv(analyst, a, type, { name, size: text.length, text }, validation);
 }
 
 const fresh = async (id: string): Promise<AssessmentDoc> => (await getAssessment(id))!;
@@ -114,7 +114,7 @@ describe('end-to-end workflow', () => {
     // Import: invalid rows are quarantined, never dropped
     const cds = await upload(a, 'cds', CDS_CSV, 'cds.csv');
     expect(cds.upload).toMatchObject({ rows: 5, accepted: 4, quarantined: 1 });
-    expect(cds.upload.storagePath).toContain(`amie/assessments/${a.id}/uploads/`);
+    expect(cds.upload.fileId).toMatch(/^file_/);
     await upload(await fresh(a.id), 'lims', LIMS_CSV, 'lims.csv');
     let records = await listRecords(a.id);
     expect(records.filter((r) => r.status === 'quarantined').map((r) => r.fields.test_id)).toEqual(['T5']);

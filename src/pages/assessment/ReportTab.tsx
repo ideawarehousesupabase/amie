@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, EmptyState } from '../../components/ui';
-import { getRepo } from '../../data';
 import { errorMessage, formatDateTime } from '../../lib/util';
 import { STATUS_LABELS } from '../../services/types';
 import { useUser } from '../../state/session';
 import { useToast } from '../../state/toast';
 import type { TabProps } from '../AssessmentPage';
-import { downloadBlob } from './DataTab';
+import { downloadBlob, useStoredFileDownload } from './DataTab';
 
 const SECTIONS = [
   'Assessment details',
@@ -26,6 +25,7 @@ const SECTIONS = [
 export default function ReportTab({ ws }: TabProps) {
   const user = useUser();
   const toast = useToast();
+  const downloadStored = useStoredFileDownload();
   const a = ws.assessment;
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<{ fileName: string; url: string; blob: Blob } | null>(null);
@@ -44,8 +44,8 @@ export default function ReportTab({ ws }: TabProps) {
       const { generateReport } = await import('../../services/reports');
       const { ref, blob } = await generateReport(user, a);
       setLatest({ fileName: ref.fileName, url: URL.createObjectURL(blob), blob });
-      toast.success(`Evidence report ${ref.fileName} generated${ref.storageError ? '' : getRepo().kind === 'firebase' ? ' and stored in Firebase Storage' : ' and stored'}.`);
-      if (ref.storageError) toast.warning(`The report could not be stored in Firebase Storage: ${ref.storageError}. Download it from this page.`);
+      toast.success(`Evidence report ${ref.fileName} generated${ref.storageError ? '' : ' and saved'}.`);
+      if (ref.storageError) toast.warning(`The PDF could not be saved in Firestore: ${ref.storageError}. Download it from this page.`);
       await ws.reload();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -58,7 +58,7 @@ export default function ReportTab({ ws }: TabProps) {
     <div className="stack">
       <Card
         title="Evidence package (PDF)"
-        subtitle="Generated from the saved assessment data and the latest run; stored in Firebase Storage with its reference in Firestore"
+        subtitle="Generated from the saved assessment data and the latest run; each PDF is saved in Firestore with the assessment"
       >
         <div className="stack">
           {!a.lastRun && <Alert tone="info">Run the assessment before generating the evidence report.</Alert>}
@@ -135,12 +135,12 @@ export default function ReportTab({ ws }: TabProps) {
                       {r.contentChecksum.slice(0, 16)}…
                     </td>
                     <td className="small">
-                      {r.url ? (
-                        <a href={r.url} target="_blank" rel="noreferrer">
+                      {r.fileId ? (
+                        <Button variant="ghost" size="sm" onClick={() => void downloadStored(r.fileId!, r.fileName)}>
                           Download PDF
-                        </a>
+                        </Button>
                       ) : (
-                        <span className="error-text">Not stored: {r.storageError}</span>
+                        <span className="error-text">Not saved: {r.storageError}</span>
                       )}
                     </td>
                   </tr>

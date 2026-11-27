@@ -2,6 +2,7 @@ import { getRepo } from '../data';
 import { canonicalStringify } from '../engine/canonical';
 import { AppError, nowIso, sha256Hex, uuid } from '../lib/util';
 import { logAudit } from './audit';
+import { saveFile } from './files';
 import { renderEvidencePdf } from './pdf';
 import { assertRole } from './permissions';
 import { displayKey, listRecords, rowOf } from './records';
@@ -92,15 +93,14 @@ export async function generateReport(user: SessionUser, a: AssessmentDoc): Promi
   const generatedAt = nowIso();
   const reportId = `rpt_${uuid().slice(0, 12)}`;
   const fileName = `${a.id}_evidence_${generatedAt.slice(0, 10)}_${reportId.slice(4, 10)}.pdf`;
-  const blob = renderEvidencePdf(model, { contentChecksum, generatedAt, generatedBy: user.name });
+  const bytes = renderEvidencePdf(model, { contentChecksum, generatedAt, generatedBy: user.name });
+  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
 
-  let storagePath: string | null = null;
-  let url: string | null = null;
+  // The PDF is kept in Firestore (no Firebase Storage).
+  let fileId: string | null = null;
   let storageError: string | null = null;
   try {
-    const stored = await getRepo().putFile(`amie/assessments/${a.id}/reports/${fileName}`, blob, 'application/pdf');
-    storagePath = stored.path;
-    url = stored.url;
+    fileId = (await saveFile(user, { assessmentId: a.id, kind: 'pdf', fileName, contentType: 'application/pdf', content: bytes })).id;
   } catch (e) {
     storageError = e instanceof Error ? e.message : String(e);
   }
@@ -108,8 +108,7 @@ export async function generateReport(user: SessionUser, a: AssessmentDoc): Promi
     reportId,
     runId: model.run.id,
     fileName,
-    storagePath,
-    url,
+    fileId,
     storageError,
     contentChecksum,
     status: a.status,
@@ -118,11 +117,11 @@ export async function generateReport(user: SessionUser, a: AssessmentDoc): Promi
     generatedByName: user.name,
   };
   await getRepo().appendToArray(COLLECTIONS.assessments, a.id, 'reports', ref);
-  await logAudit(user, 'report.generated', `Generated evidence report ${fileName}${storageError ? ' (not stored: Storage unavailable)' : ''}`, {
+  await logAudit(user, 'report.generated', `Generated evidence report ${fileName}${storageError ? ' (PDF copy not saved)' : ''}`, {
     assessmentId: a.id,
     entityType: 'report',
     entityId: reportId,
-    details: { runId: model.run.id, contentChecksum, storagePath, storageError },
+    details: { runId: model.run.id, contentChecksum, fileId, storageError },
   });
   return { ref, blob, assessment: { ...a, reports: [...a.reports, ref] } };
 }

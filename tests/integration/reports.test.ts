@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setRepo } from '../../src/data';
 import type { Repo } from '../../src/data/repo';
+import { loadFile } from '../../src/services/files';
 import { listMethods } from '../../src/services/methodRegistry';
 import { addManualRecord, listRecords, quarantineRecord } from '../../src/services/records';
 import { buildReportModel, generateReport } from '../../src/services/reports';
@@ -73,20 +74,24 @@ describe('evidence report', () => {
     expect(second.ref.reportId).not.toBe(first.ref.reportId);
   });
 
-  it('stores the PDF and its reference, or reports the Storage error and still returns the PDF', async () => {
+  it('stores the PDF in Firestore with its reference, or reports the error and still returns the PDF', async () => {
     const { repo, analyst, assessment } = await scenario();
     const stored = await generateReport(analyst, assessment);
-    expect(stored.ref.storagePath).toMatch(new RegExp(`^amie/assessments/${assessment.id}/reports/.+\\.pdf$`));
+    expect(stored.ref).toMatchObject({ fileId: expect.stringMatching(/^file_/), storageError: null });
     expect((await fresh(assessment.id)).reports.map((r) => r.reportId)).toContain(stored.ref.reportId);
+    const loaded = await loadFile(stored.ref.fileId!);
+    const bytes = new Uint8Array(await loaded.blob.arrayBuffer());
+    expect(Buffer.from(bytes.slice(0, 5)).toString('latin1')).toBe('%PDF-');
+    expect(bytes).toEqual(new Uint8Array(await stored.blob.arrayBuffer()));
+    expect(loaded.file).toMatchObject({ kind: 'pdf', contentType: 'application/pdf', assessmentId: assessment.id, fileName: stored.ref.fileName });
 
     const failing: Repo = Object.assign(Object.create(Object.getPrototypeOf(repo)), repo, {
-      putFile: async () => {
-        throw new Error('Storage bucket unavailable');
-      },
+      setMany: (col: string, items: { id: string; data: object }[]) =>
+        col === 'storedFileChunks' ? Promise.reject(new Error('quota exceeded')) : repo.setMany(col, items),
     });
     setRepo(failing);
     const unstored = await generateReport(analyst, await fresh(assessment.id));
-    expect(unstored.ref).toMatchObject({ storagePath: null, url: null, storageError: 'Storage bucket unavailable' });
+    expect(unstored.ref).toMatchObject({ fileId: null, storageError: 'quota exceeded' });
     expect(unstored.blob.size).toBeGreaterThan(1000);
     setRepo(repo);
   });

@@ -24,7 +24,7 @@ npm run dev          # http://localhost:5173, uses Firebase (.env)
 | `npm run build` | Type-check and production build (`dist/`) |
 | `npm test` | All unit, service-integration and UI tests (in-memory store; never touches Firebase) |
 | `npm run test:coverage` | Same, with a coverage report |
-| `npm run test:live` | Opt-in smoke test against the Firebase project in `.env`: writes probe documents to the app's collections and Storage paths, then deletes them |
+| `npm run test:live` | Opt-in smoke test against the Firebase project in `.env`: writes probe documents (including a CSV and a PDF in the file store) to the app's Firestore collections, then deletes them |
 | `npm run dev:local` | **Local test mode**: same app, data kept in the browser only (never sent to Firebase). For demos and UI testing; not included in production builds. |
 
 The test cases are mapped to the brief's requirements in [tests/TEST_CASES.md](tests/TEST_CASES.md).
@@ -33,10 +33,10 @@ The test cases are mapped to the brief's requirements in [tests/TEST_CASES.md](t
 
 - All Firebase settings are read from `.env` (`VITE_FIREBASE_*`) by one file, `src/lib/firebase.ts`. `.env` is git-ignored, and `.env.example` lists the variable names.
 - **Firestore** stores everything: users, assessments, imported records, methods, results, review history and audit logs.
-- **Storage** stores the uploaded CSV files and the generated PDF reports, under `amie/assessments/{id}/uploads|reports/`.
+- **Firestore only, on the free Spark plan.** Firebase Storage is not used. Uploaded CSV files and generated PDF reports are kept in Firestore (`storedFiles` plus `storedFileChunks`). Each file is split into chunks of under 1 MiB, written before its file record, and its SHA-256 checksum is verified every time it is downloaded.
 - Firebase Authentication is **not** used, as specified. Accounts are Firestore documents. Passwords are hashed in the browser with PBKDF2-SHA256 (600,000 iterations, random salt) and are never stored in plain text.
-- `firestore.rules` and `storage.rules` enforce data integrity: no deletes, append-only audit and review history, immutable results and method versions. Deploy them with `firebase deploy --only firestore:rules,storage --project <projectId>`. Deploying replaces the project's existing rules, so merge them if the project is shared with other apps.
-- **Storage must be enabled once in the Firebase console** (Build → Storage → Get started) for the bucket named in `VITE_FIREBASE_STORAGE_BUCKET`. New projects need the Blaze (pay-as-you-go) plan for this. Until it is enabled, uploads return "Firebase Storage is not enabled for this project". Records and report references are still saved, the storage error is shown, and the PDF can still be downloaded from the page.
+- `firestore.rules` enforces data integrity: no deletes, append-only audit and review history, write-once files, immutable results and method versions. Deploy it with `firebase deploy --only firestore:rules --project <projectId>`. Deploying replaces the project's existing rules, so merge them if the project is shared with other apps.
+- Free-plan limits: Firestore allows 1 GiB of stored data, 50,000 document reads and 20,000 writes per day. Importing a CSV writes one document per row, plus about one document per 300 KB of file. If the daily quota is reached, the app says so; records and report references already saved are kept, and a PDF whose copy could not be saved can still be downloaded from the page. `VITE_FIREBASE_STORAGE_BUCKET` stays in `.env` as part of the standard Firebase configuration but is not used.
 
 ## Roles
 

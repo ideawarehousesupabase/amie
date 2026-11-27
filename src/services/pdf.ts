@@ -33,7 +33,7 @@ function safe(value: unknown): string {
 export function renderEvidencePdf(
   model: ReportModel,
   meta: { contentChecksum: string; generatedAt: string; generatedBy: string },
-): Blob {
+): Uint8Array {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const { run, results, assessment: a } = model;
   const snap = run.assessmentSnapshot;
@@ -173,7 +173,7 @@ export function renderEvidencePdf(
   const rc = model.recordCounts;
   p(`CDS test results: ${rc.cdsAccepted} accepted, ${rc.cdsQuarantined} quarantined. LIMS sample records: ${rc.limsAccepted} accepted, ${rc.limsQuarantined} quarantined. Records entered manually: ${rc.manual}.`);
   table(
-    ['File', 'Type', 'Rows', 'Accepted', 'Quarantined', 'SHA-256', 'Uploaded', 'Stored in Firebase Storage'],
+    ['File', 'Type', 'Rows', 'Accepted', 'Quarantined', 'SHA-256', 'Uploaded', 'File copy saved'],
     model.uploads.map((u) => [
       u.fileName,
       u.recordType.toUpperCase(),
@@ -182,7 +182,7 @@ export function renderEvidencePdf(
       u.quarantined,
       `${u.sha256.slice(0, 16)}...`,
       `${formatDateTime(u.uploadedAt)} ${u.uploadedByName}`,
-      u.storagePath ? 'Yes' : `No: ${u.storageError ?? 'unknown'}`,
+      u.fileId ? 'Yes (Firestore)' : `No: ${u.storageError ?? 'unknown'}`,
     ]),
   );
 
@@ -413,5 +413,5 @@ export function renderEvidencePdf(
     doc.text(safe(`Run ${run.id} | Input hash ${run.inputHash.slice(0, 16)}... | Content checksum ${meta.contentChecksum.slice(0, 16)}...`), M, PAGE_H - 8);
     doc.text(`Page ${i} of ${pages}`, PAGE_W - M, PAGE_H - 8, { align: 'right' });
   }
-  return doc.output('blob');
+  return new Uint8Array(doc.output('arraybuffer'));
 }

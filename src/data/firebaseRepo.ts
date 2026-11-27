@@ -15,9 +15,8 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { getFirebase } from '../lib/firebase';
-import { PersistenceError, plain, type EqFilter, type Repo, type StoredFile } from './repo';
+import { PersistenceError, plain, type EqFilter, type Repo } from './repo';
 
 const TIMEOUT_MS = 25000;
 const BATCH_SIZE = 400;
@@ -37,18 +36,14 @@ function friendly(error: unknown, action: string): PersistenceError {
   const code = (error as { code?: string })?.code ?? '';
   const msg = (error as { message?: string })?.message ?? String(error);
   if (code.includes('permission-denied') || code.includes('unauthorized')) {
-    return new PersistenceError(`Firebase refused to ${action} (permission denied). Check the Firestore/Storage security rules for this project.`);
+    return new PersistenceError(`Firebase refused to ${action} (permission denied). Check the Firestore security rules for this project.`);
   }
   if (code.includes('unavailable')) return new PersistenceError(`Firebase is unreachable while trying to ${action}. Check your internet connection.`);
+  if (code.includes('resource-exhausted')) {
+    return new PersistenceError(`Could not ${action}: the daily Firestore quota of the free plan has been reached. Try again after the quota resets.`);
+  }
   if (code.includes('invalid-api-key') || /API key not valid/i.test(msg)) {
     return new PersistenceError('The Firebase API key in .env is not valid.');
-  }
-  const status = (error as { status_?: number; status?: number })?.status_ ?? (error as { status?: number })?.status;
-  if (code.startsWith('storage/') && status === 404 && code !== 'storage/object-not-found') {
-    return new PersistenceError('Firebase Storage is not enabled for this project (bucket not found). Enable Storage in the Firebase console.');
-  }
-  if (code.includes('storage/') && /bucket/i.test(msg)) {
-    return new PersistenceError(`Firebase Storage is not available for this project (${msg}).`);
   }
   return new PersistenceError(`Could not ${action}: ${msg}`);
 }
@@ -149,13 +144,5 @@ export class FirebaseRepo implements Repo {
     return guarded(`update ${col}`, () =>
       updateDoc(doc(this.db, col, id), { [field]: arrayUnion(plain(item)), ...(extra ? plain(extra) : {}) }),
     );
-  }
-
-  putFile(path: string, data: Blob, contentType: string): Promise<StoredFile> {
-    return guarded('upload the file to Firebase Storage', async () => {
-      const target = ref(getFirebase().storage, path);
-      await uploadBytes(target, data, { contentType });
-      return { path, url: await getDownloadURL(target) };
-    });
   }
 }

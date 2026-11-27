@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAssessment } from '../../src/services/assessments';
 import { listMethods } from '../../src/services/methodRegistry';
 import { listRecords } from '../../src/services/records';
@@ -48,7 +48,13 @@ describe('laboratory data tab', () => {
 
     const uploads = screen.getByText('Uploaded files').closest('section') as HTMLElement;
     expect(within(uploads).getByText(/Column 'analyst' is not a recognised field/)).toBeInTheDocument();
-    expect(within(uploads).getAllByRole('link', { name: 'Open stored file' })).toHaveLength(2);
+    const downloads = within(uploads).getAllByRole('button', { name: 'Download' });
+    expect(downloads).toHaveLength(2);
+    const created = vi.spyOn(URL, 'createObjectURL');
+    await user.click(downloads[1]);
+    await waitFor(() => expect(created).toHaveBeenCalled());
+    expect(await (created.mock.calls[0][0] as Blob).text()).toBe(CDS_CSV);
+    created.mockRestore();
 
     // Fix the quarantined row
     await user.click(screen.getByRole('button', { name: /^CDS/ }));
@@ -184,6 +190,11 @@ describe('report, review and approval', () => {
     expect(await screen.findByText('Report ready')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open PDF' })).toHaveAttribute('href', expect.stringMatching(/^blob:/));
     expect(screen.getByText('Current run')).toBeInTheDocument();
+    const created = vi.spyOn(URL, 'createObjectURL');
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }));
+    await waitFor(() => expect(created).toHaveBeenCalled());
+    expect((created.mock.calls[0][0] as Blob).type).toBe('application/pdf');
+    created.mockRestore();
     await user.click(screen.getByRole('tab', { name: /Review/ }));
     await user.type(await screen.findByLabelText(/Note to the reviewer/), 'Please review');
     await user.click(screen.getByRole('button', { name: 'Submit for review' }));

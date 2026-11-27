@@ -10,6 +10,7 @@ import {
 } from '../engine/importValidation';
 import { AppError, nowIso, sha256Hex, uuid } from '../lib/util';
 import { diff, logAudit } from './audit';
+import { saveFile } from './files';
 import { assertCanEdit } from './permissions';
 import { COLLECTIONS, type AssessmentDoc, type ImportedRecordDoc, type SessionUser, type UploadRef } from './types';
 
@@ -55,13 +56,11 @@ export function existingKeys(records: ImportedRecordDoc[], type: RecordType, exc
   );
 }
 
-const safeName = (name: string): string => name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80) || 'upload.csv';
 
 export interface CsvFileInput {
   name: string;
   size: number;
   text: string;
-  blob: Blob;
 }
 
 export async function importCsv(
@@ -84,13 +83,11 @@ export async function importCsv(
   const uploadId = `upl_${uuid().slice(0, 12)}`;
   const now = nowIso();
   const sha256 = await sha256Hex(file.text);
-  let storagePath: string | null = null;
-  let url: string | null = null;
+  // The CSV file itself is kept in Firestore (no Firebase Storage).
+  let fileId: string | null = null;
   let storageError: string | null = null;
   try {
-    const stored = await getRepo().putFile(`amie/assessments/${a.id}/uploads/${uploadId}-${safeName(file.name)}`, file.blob, 'text/csv');
-    storagePath = stored.path;
-    url = stored.url;
+    fileId = (await saveFile(user, { assessmentId: a.id, kind: 'csv', fileName: file.name, contentType: 'text/csv', content: file.text })).id;
   } catch (e) {
     storageError = e instanceof Error ? e.message : String(e);
   }
@@ -130,8 +127,7 @@ export async function importCsv(
     fileName: file.name,
     size: file.size,
     sha256,
-    storagePath,
-    url,
+    fileId,
     storageError,
     rows: validation.rows.length,
     accepted: validation.accepted,
@@ -154,7 +150,7 @@ export async function importCsv(
       assessmentId: a.id,
       entityType: 'upload',
       entityId: uploadId,
-      details: { fileName: file.name, sha256, rows: validation.rows.length, accepted: validation.accepted, quarantined: validation.quarantined, storagePath, storageError, warnings: validation.analysis.warnings },
+      details: { fileName: file.name, sha256, rows: validation.rows.length, accepted: validation.accepted, quarantined: validation.quarantined, fileId, storageError, warnings: validation.analysis.warnings },
     },
   );
   return { upload, storageWarning: storageError };
