@@ -1,0 +1,5 @@
+sample_id,batch_id,product,spec_version,spec_low,spec_high,spec_unit,batch_status
+S-001,B-1,Product A,SPEC-1,98.0,102.0,%,Released
+S-002,B-2,Product A,SPEC-1,98.0,102.0,%,Released
+S-003,B-3,Product A,SPEC-1,98.0,102.0,%,Released
+S-004,B-4,Product A,SPEC-1,98.0,102.0,%,Released
