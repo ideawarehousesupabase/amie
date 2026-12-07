@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { localIsoToday } from '../engine/dates';
 import { CORRECTION_APPROVAL_LABELS, ISSUE_TYPE_LABELS, type CorrectionApproval, type IssueType } from '../engine/types';
 import { errorMessage } from '../lib/util';
 import { validateAssessmentForm, type AssessmentForm, type FormErrors } from '../services/assessments';
@@ -24,7 +25,7 @@ export default function AssessmentFormFields({
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-  const text = (key: keyof AssessmentForm, label: string, opts: { required?: boolean; hint?: string; type?: string; placeholder?: string; span?: boolean } = {}) => (
+  const text = (key: keyof AssessmentForm, label: string, opts: { required?: boolean; hint?: string; type?: string; placeholder?: string; span?: boolean; max?: string } = {}) => (
     <Field label={label} htmlFor={key} error={errors[key]} hint={opts.hint} required={opts.required} className={opts.span ? 'span-2' : ''}>
       <input
         id={key}
@@ -32,6 +33,7 @@ export default function AssessmentFormFields({
         className={`input ${errors[key] ? 'invalid' : ''}`}
         value={String(form[key])}
         placeholder={opts.placeholder}
+        max={opts.max}
         onChange={(e) => set(key, e.target.value as never)}
       />
     </Field>
@@ -75,7 +77,7 @@ export default function AssessmentFormFields({
               ))}
             </select>
           </Field>
-          {text('discoveredDate', 'Date the issue was identified', { required: true, type: 'date' })}
+          {text('discoveredDate', 'Date the issue was identified', { required: true, type: 'date', max: localIsoToday() })}
           <Field label="Issue details" htmlFor="issueDescription" error={errors.issueDescription} required className="span-2">
             <textarea
               id="issueDescription"

@@ -20,6 +20,14 @@ export class RecordValidationError extends AppError {
   }
 }
 
+/**
+ * Calculation inputs in a fixed, alphabetical order. Firestore does not keep the
+ * key order of a map field, so the stored order cannot be relied on for display.
+ */
+export function orderedVariableEntries<V>(variables: Record<string, V>): [string, V][] {
+  return Object.entries(variables).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+}
+
 export const RECORD_TYPE_LABELS: Record<RecordType, string> = {
   cds: 'CDS test results',
   lims: 'LIMS sample / batch records',

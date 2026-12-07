@@ -8,6 +8,7 @@ import {
   displayKey,
   existingKeys,
   importCsv,
+  orderedVariableEntries,
   parseCsvText,
   quarantineRecord,
   releaseRecord,
@@ -51,7 +52,7 @@ function sourceText(r: ImportedRecordDoc): string {
 }
 
 function variablesText(r: ImportedRecordDoc): string {
-  const entries = Object.entries(r.variables).filter(([, v]) => v.raw.trim());
+  const entries = orderedVariableEntries(r.variables).filter(([, v]) => v.raw.trim());
   return entries.length ? entries.map(([k, v]) => `${k} = ${v.raw} ${v.unit}`).join(', ') : '-';
 }
 

@@ -1,5 +1,5 @@
 import { getRepo } from '../data';
-import { isIsoDate } from '../engine/dates';
+import { isIsoDate, localIsoToday } from '../engine/dates';
 import { parseNumber } from '../engine/importValidation';
 import type { AssessmentParams, CorrectionApproval, IssueType } from '../engine/types';
 import { ISSUE_TYPE_LABELS } from '../engine/types';
@@ -98,7 +98,7 @@ export function formFromAssessment(a: AssessmentDoc): AssessmentForm {
   };
 }
 
-export function validateAssessmentForm(f: AssessmentForm): FormErrors<AssessmentForm> {
+export function validateAssessmentForm(f: AssessmentForm, today: string = localIsoToday()): FormErrors<AssessmentForm> {
   const e: FormErrors<AssessmentForm> = {};
   const req = (key: keyof AssessmentForm, label: string): void => {
     if (!String(f[key]).trim()) e[key] = `${label} is required.`;
@@ -127,6 +127,7 @@ export function validateAssessmentForm(f: AssessmentForm): FormErrors<Assessment
   if (!f.issueType || !(f.issueType in ISSUE_TYPE_LABELS)) e.issueType = 'Select the issue type.';
   req('issueDescription', 'Issue description');
   date('discoveredDate', 'Date the issue was identified', true);
+  if (!e.discoveredDate && f.discoveredDate.trim() > today) e.discoveredDate = 'Date the issue was identified cannot be in the future.';
   req('standardName', 'Reference-standard name');
   req('lotId', 'Reference-standard lot');
   num('originalPotency', 'Originally assigned potency', { required: true, min: 0, exclusiveMin: true });

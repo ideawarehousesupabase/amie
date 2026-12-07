@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { localIsoToday } from '../../src/engine/dates';
 import { createAssessment } from '../../src/services/assessments';
 import { currentPath, renderApp, screen, toast, waitFor, within } from '../helpers/render';
 import { assessmentForm, freshRepo, makeUser, scenario } from '../helpers/scenario';
@@ -64,6 +65,12 @@ describe('new assessment', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Please correct the highlighted fields.');
     expect(screen.getByText('Assessment title is required.')).toBeInTheDocument();
     expect(screen.getByText('Select the issue type.')).toBeInTheDocument();
+    // The date picker offers no future dates, and a typed future date is refused.
+    const discovered = screen.getByLabelText(/Date the issue was identified/);
+    expect(discovered).toHaveAttribute('max', localIsoToday());
+    fireEvent.change(discovered, { target: { value: '2999-01-01' } });
+    await user.click(screen.getByRole('button', { name: 'Create assessment' }));
+    expect(screen.getByText('Date the issue was identified cannot be in the future.')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Assessment title/), 'UI-created assessment');
     await user.selectOptions(screen.getByLabelText(/Issue type/), 'potency_reassignment');

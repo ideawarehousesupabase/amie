@@ -47,6 +47,24 @@ describe('assessment form validation', () => {
     expect(errorsFor(over)[field as keyof AssessmentForm]).toMatch(message);
   });
 
+  it('rejects a date identified in the future but accepts today and earlier', () => {
+    const at = (discoveredDate: string, today: string) => validateAssessmentForm(assessmentForm({ discoveredDate }), today);
+    expect(at('2026-01-06', '2026-01-05').discoveredDate).toMatch(/cannot be in the future/);
+    expect(at('2026-01-05', '2026-01-05')).toEqual({});
+    expect(at('2025-12-31', '2026-01-05')).toEqual({});
+  });
+
+  it("uses the user's local calendar date as today by default", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 0, 5, 23, 59)); // 5 Jan 2026, 23:59 local time
+      expect(errorsFor({ discoveredDate: '2026-01-06' }).discoveredDate).toMatch(/cannot be in the future/);
+      expect(errorsFor({ discoveredDate: '2026-01-05' })).toEqual({});
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('allows missing correction information when it is not approved (Risk mode case)', () => {
     expect(errorsFor({ approvalStatus: 'not_available', correctedPotency: '', approvalReference: '', expandedUncertainty: '', coverageFactor: '' })).toEqual({});
   });
@@ -59,6 +77,7 @@ describe('assessment management', () => {
     const reviewer = await makeUser('reviewer');
     await expect(createAssessment(reviewer, assessmentForm())).rejects.toThrow(/restricted to the Analyst role/);
     await expect(createAssessment(analyst, assessmentForm({ lotId: '' }))).rejects.toThrow(/Reference-standard lot is required/);
+    await expect(createAssessment(analyst, assessmentForm({ discoveredDate: '2999-01-01' }))).rejects.toThrow(/cannot be in the future/);
     const a = await createAssessment(analyst, assessmentForm());
     expect(a).toMatchObject({ status: 'draft', mode: null, createdBy: analyst.id, reviewCycle: 0, uploads: [], reports: [] });
     expect(a.id).toMatch(/^AMIE-\d{6}-[A-HJ-NP-Z2-9]{4}$/);

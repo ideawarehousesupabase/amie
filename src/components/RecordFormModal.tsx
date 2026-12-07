@@ -4,7 +4,7 @@ import { columnsFor, type FieldIssue, type RecordType, type RowInput } from '../
 import { methodLabel, resolveMethodVersion } from '../engine/methods';
 import { errorMessage } from '../lib/util';
 import { toEngineMethod } from '../services/methodRegistry';
-import { RECORD_TYPE_LABELS, RecordValidationError, addManualRecord, lockedFields, updateRecord } from '../services/records';
+import { RECORD_TYPE_LABELS, RecordValidationError, addManualRecord, lockedFields, orderedVariableEntries, updateRecord } from '../services/records';
 import type { AssessmentDoc, ImportedRecordDoc, MethodDoc } from '../services/types';
 import { useUser } from '../state/session';
 import { Alert, Button, Field, Modal } from './ui';
@@ -44,7 +44,7 @@ export default function RecordFormModal({
     return init;
   });
   const [vars, setVars] = useState<VarRow[]>(() =>
-    record ? Object.entries(record.variables).map(([name, v]) => ({ key: ++rowKey, name, unit: v.unit, raw: v.raw })) : [],
+    record ? orderedVariableEntries(record.variables).map(([name, v]) => ({ key: ++rowKey, name, unit: v.unit, raw: v.raw })) : [],
   );
   const [issues, setIssues] = useState<FieldIssue[]>(record?.errors ?? []);
   const [error, setError] = useState<string | null>(null);

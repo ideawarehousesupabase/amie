@@ -35,3 +35,9 @@ export function isIsoDate(s: string): boolean {
 export function inRange(date: string, from: string, to: string): boolean {
   return (!from || date >= from) && (!to || date <= to);
 }
+
+/** Today's date in the user's local calendar (YYYY-MM-DD), not UTC. */
+export function localIsoToday(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}

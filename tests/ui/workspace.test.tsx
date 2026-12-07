@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
+import { getRepo } from '../../src/data';
 import { createAssessment } from '../../src/services/assessments';
 import { listMethods } from '../../src/services/methodRegistry';
 import { listRecords } from '../../src/services/records';
@@ -8,7 +9,7 @@ import { submitForReview } from '../../src/services/review';
 import { buildEngineInput, computeInputHash, runAssessment } from '../../src/services/runs';
 import type { AssessmentDoc, SessionUser } from '../../src/services/types';
 import { currentPath, renderApp, screen, toast, waitFor, within } from '../helpers/render';
-import { CDS_CSV, LIMS_CSV, PASSWORD, approvedMethod, assessmentForm, fresh, freshRepo, makeUser, scenario } from '../helpers/scenario';
+import { CDS_CSV, LIMS_CSV, PASSWORD, approvedMethod, assessmentForm, fresh, freshRepo, importText, makeUser, scenario } from '../helpers/scenario';
 
 const rowOf = (text: string) => screen.getByText(text).closest('tr') as HTMLElement;
 
@@ -126,6 +127,26 @@ describe('laboratory data tab', () => {
     expect(within(dialog).getByText('HPLC-ASSAY-01 v1')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: '+ A_spl [mAU*s]' }));
     expect(within(dialog).getByLabelText('Unit of A_spl')).toHaveValue('mAU*s');
+  });
+
+  it('lists calculation inputs in the same order on every row, whatever order the database returns them in', async () => {
+    freshRepo();
+    const analyst = await makeUser('analyst');
+    const a = await createAssessment(analyst, assessmentForm());
+    await importText(analyst, a.id, 'cds', CDS_CSV, 'cds.csv');
+    // Firestore does not keep the key order of a map field; simulate a record that comes back shuffled.
+    const t1 = (await listRecords(a.id)).find((r) => r.fields.test_id === 'T-001')!;
+    const shuffled = Object.fromEntries(['W_spl', 'A_std', 'W_std', 'A_spl'].map((k) => [k, t1.variables[k]]));
+    await getRepo().update('importedRecords', t1.id, { variables: shuffled });
+
+    const { user } = renderApp(`/assessments/${a.id}?tab=data`, analyst);
+    const expected = 'A_spl = 984 mAU*s, A_std = 1000 mAU*s, W_spl = 25.00 mg, W_std = 25.00 mg';
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(rowOf('T-002')).toHaveTextContent('A_spl = 1015 mAU*s, A_std = 1000 mAU*s, W_spl = 25.00 mg, W_std = 25.00 mg');
+
+    await user.click(within(rowOf('T-001')).getByRole('button', { name: 'Edit' }));
+    const names = within(screen.getByRole('dialog')).getAllByLabelText('Input name').map((i) => (i as HTMLInputElement).value);
+    expect(names).toEqual(['A_spl', 'A_std', 'W_spl', 'W_std']);
   });
 });
 
