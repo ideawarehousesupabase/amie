@@ -265,9 +265,9 @@ export default function MethodFormModal({
           <Field label="Coverage factor k (corrected result)" required hint="Used for the expanded uncertainty U = k · u(c).">
             <input className="input" value={coverageFactor} onChange={(e) => setCoverageFactor(e.target.value)} />
           </Field>
-          <Field label="Rounding rule" required hint="Applied to reported, recalculated and corrected results.">
+          <Field label="Rounding rule" required hint="Enter the number of decimal places or significant figures (0–10). Applied to reported, recalculated and corrected results.">
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" aria-label="Rounding digits" style={{ width: 70 }} value={roundingDigits} onChange={(e) => setRoundingDigits(e.target.value)} placeholder="1" />
+              <input className="input" aria-label="Rounding digits" style={{ width: 70 }} value={roundingDigits} onChange={(e) => setRoundingDigits(e.target.value)} inputMode="numeric" />
               <select className="select" aria-label="Rounding mode" value={roundingMode} onChange={(e) => setRoundingMode(e.target.value as 'decimals' | 'significant')}>
                 <option value="decimals">decimal places</option>
                 <option value="significant">significant figures</option>

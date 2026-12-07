@@ -51,6 +51,18 @@ describe('calculation method registry screens', () => {
     expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Register version 2 (pending approval)' })).toBeInTheDocument();
   });
 
+  it('shows an empty rounding-digits box without a sample number that looks like a filled-in value', async () => {
+    freshRepo();
+    const analyst = await makeUser('analyst');
+    const { user } = renderApp('/methods', analyst);
+    await user.click(await screen.findByRole('button', { name: 'Register method version' }));
+    const dialog = screen.getByRole('dialog');
+    const digits = within(dialog).getByLabelText('Rounding digits');
+    expect(digits).toHaveValue('');
+    expect(digits.getAttribute('placeholder') ?? '').not.toMatch(/\d/);
+    expect(within(dialog).getByText(/Enter the number of decimal places or significant figures \(0–10\)/)).toBeInTheDocument();
+  });
+
   it('lets a reviewer approve or reject pending versions', async () => {
     freshRepo();
     const analyst = await makeUser('analyst');
